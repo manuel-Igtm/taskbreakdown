@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taka Techa | Interactive Sprint Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Eco-Tech Harmony -->
+    <!-- Application Structure Plan: The static sprint plan is transformed into a dynamic, multi-section dashboard. The structure prioritizes user-centric exploration over the original document's linear format. It starts with high-level KPIs (Sprint Overview), moves to an interactive Task Board with filtering by owner, provides a visual Gantt-style timeline for temporal context, includes an Analytics section for data-driven insights on workload, and ends with key reference documents. This non-linear, interactive structure allows stakeholders (e.g., managers, team members) to quickly find information relevant to them, such as viewing all tasks for a specific person or seeing the workload distribution at a glance, which is more effective than reading through a static table. -->
+    <!-- Visualization & Content Choices: 
+        - Sprint KPIs: Goal: Inform. Method: HTML Stat Cards. Justification: Provides immediate, high-level context of the sprint's scope.
+        - Task Board: Goal: Organize/Filter. Method: Interactive JS-powered cards. Interaction: Clickable filters by owner. Justification: This is the primary interaction, allowing users to drill down into the most relevant data set for their needs (e.g., a developer checking their own tasks).
+        - Sprint Timeline: Goal: Show Change/Temporal Distribution. Method: Custom HTML/CSS Grid. Justification: A Gantt-style view is the most intuitive way to visualize a time-boxed plan, showing task sequencing and potential bottlenecks.
+        - Workload & Priority Charts: Goal: Compare/Inform. Method: Chart.js Bar and Donut charts in canvas elements. Justification: These charts provide instant visual synthesis of complex data (workload hours, priority balance) that is difficult to grasp from a table alone.
+        - Reference Docs: Goal: Inform. Method: Pre-formatted HTML text blocks. Justification: Preserves the exact formatting of critical reference material like the repository structure for clarity.
+        - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light neutral background */
+        }
+        .main-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+        .gantt-grid {
+            display: grid;
+            grid-template-columns: 250px repeat(10, 1fr);
+            gap: 4px;
+        }
+        .gantt-header {
+            font-weight: 600;
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.8rem;
+            position: sticky;
+            top: 0;
+            background-color: #e2e8f0;
+            z-index: 10;
+        }
+        .gantt-task-name {
+            font-weight: 500;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0.5rem;
+            border-right: 1px solid #cbd5e1;
+        }
+        .gantt-bar-container {
+            grid-column: 2 / 12;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 4px;
+        }
+        .gantt-bar {
+            height: 100%;
+            border-radius: 4px;
+            opacity: 0.8;
+            transition: all 0.2s ease-in-out;
+        }
+         .gantt-bar:hover {
+            opacity: 1;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="main-container">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-slate-900">Taka Techa Sprint Dashboard</h1>
+            <p class="mt-2 text-lg text-slate-600">Interactive Plan for a 2-Week Development Sprint</p>
+        </header>
+
+        <main>
+            <!-- Section 1: Sprint Overview -->
+            <section id="overview" class="mb-12">
+                <h2 class="text-2xl font-bold mb-4 text-slate-700">Sprint Overview</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                    <div class="glass-card p-6 flex flex-col items-center justify-center text-center">
+                        <span class="text-5xl font-bold text-sky-600" id="total-tasks">0</span>
+                        <span class="mt-2 text-slate-600 font-medium">Total Tasks</span>
+                    </div>
+                    <div class="glass-card p-6 flex flex-col items-center justify-center text-center">
+                        <span class="text-5xl font-bold text-emerald-600" id="total-hours">0</span>
+                        <span class="mt-2 text-slate-600 font-medium">Estimated Hours</span>
+                    </div>
+                    <div class="glass-card p-6 flex flex-col items-center justify-center text-center">
+                        <span class="text-5xl font-bold text-slate-700">10</span>
+                        <span class="mt-2 text-slate-600 font-medium">Working Days</span>
+                    </div>
+                    <div class="glass-card p-6 flex flex-col items-center justify-center text-center">
+                        <span class="text-5xl font-bold text-amber-600" id="high-priority-tasks">0</span>
+                        <span class="mt-2 text-slate-600 font-medium">High Priority Tasks</span>
+                    </div>
+                     <div class="glass-card p-6 flex flex-col items-center justify-center text-center">
+                        <span class="text-5xl font-bold text-indigo-600">3</span>
+                        <span class="mt-2 text-slate-600 font-medium">Team Members</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 2: Interactive Task Board -->
+            <section id="task-board" class="mb-12">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-700 mb-4 md:mb-0">Interactive Task Board</h2>
+                    <div id="filter-buttons" class="flex items-center space-x-2 bg-slate-200 p-1 rounded-full">
+                        <button data-filter="All" class="filter-btn bg-sky-600 text-white px-4 py-2 rounded-full font-semibold">All</button>
+                        <button data-filter="Immanuel" class="filter-btn px-4 py-2 rounded-full font-semibold text-slate-600">Immanuel</button>
+                        <button data-filter="Bradley" class="filter-btn px-4 py-2 rounded-full font-semibold text-slate-600">Bradley</button>
+                        <button data-filter="Victoria" class="filter-btn px-4 py-2 rounded-full font-semibold text-slate-600">Victoria</button>
+                    </div>
+                </div>
+                <div id="task-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <!-- Task cards will be injected here by JavaScript -->
+                </div>
+            </section>
+            
+            <!-- Section 3: Sprint Timeline -->
+            <section id="timeline" class="mb-12">
+                <h2 class="text-2xl font-bold text-slate-700 mb-6">Sprint Timeline</h2>
+                <div class="glass-card p-4 overflow-x-auto">
+                    <div id="gantt-chart" class="gantt-grid min-w-[1200px]">
+                         <!-- Gantt chart will be injected here -->
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- Section 4: Analytics & Insights -->
+            <section id="analytics" class="mb-12">
+                <h2 class="text-2xl font-bold mb-6 text-slate-700">Analytics & Insights</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="glass-card p-6">
+                        <h3 class="text-xl font-semibold mb-4 text-center">Workload Distribution (Hours)</h3>
+                        <div class="chart-container">
+                            <canvas id="workloadChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-card p-6">
+                        <h3 class="text-xl font-semibold mb-4 text-center">Task Priority Breakdown</h3>
+                        <div class="chart-container">
+                            <canvas id="priorityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+             <!-- Section 5: Key Documents -->
+            <section id="documents">
+                <h2 class="text-2xl font-bold mb-6 text-slate-700">Key Documents & Scripts</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="glass-card p-6">
+                        <h3 class="text-xl font-semibold mb-4">Minimal Repository Structure</h3>
+                        <pre class="bg-slate-800 text-white p-4 rounded-lg text-sm overflow-x-auto"><code>takatecha-swm/
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+│
+├── backend/ (Python/Django)
+│   ├── ai/
+│   ├── bin/
+│   ├── telemetry/
+│   └── ingestion/
+│
+├── frontend/ (Next.js/React)
+│   ├── pages/
+│   ├── components/
+│   └── utils/
+│
+├── contracts/ (Solidity/Hardhat)
+│   └── AuditLog.sol
+│
+├── scripts/
+│   ├── mqtt_sim.py
+│   └── deploy_staging.sh
+│
+├── eo/
+│   └── dumping_detector.py
+│
+└── Dockerfile</code></pre>
+                    </div>
+                     <div class="glass-card p-6">
+                        <h3 class="text-xl font-semibold mb-4">"How to Demo" Script</h3>
+                        <ol class="list-decimal list-inside space-y-2 text-slate-700">
+                           <li>**Login:** Log in as Client A to show multi-tenancy.</li>
+                           <li>**Start Ingest:** Run `mqtt_sim.py` to generate live data.</li>
+                           <li>**Live Telemetry:** Show live KPI updates on the dashboard.</li>
+                           <li>**Historical Data:** Demonstrate the historical fill rate chart.</li>
+                           <li>**AI Insight:** Show the `optimal_pickup_time` prediction.</li>
+                           <li>**Environmental Audit:** Use the Blockchain page to trace a product.</li>
+                           <li>**Show Audit Log:** Display the verified timestamp from the smart contract.</li>
+                           <li>**EO Alert (Backend):** Show the illegal dumping alert log.</li>
+                        </ol>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tasks = [
+                { id: 'SPRINT-01', title: 'Kickoff, Backlog Review & Planning', owner: 'All', day: 1, hours: 2, priority: 'H', deps: 'None' },
+                { id: 'S-02', title: 'Repo Setup & Initial Multi-tenant Auth', owner: 'Immanuel', day: 1, hours: 4, priority: 'H', deps: 'SPRINT-01' },
+                { id: 'S-03', title: 'FE Project Init & Layout (Next.js)', owner: 'Victoria', day: 1, hours: 4, priority: 'H', deps: 'SPRINT-01' },
+                { id: 'S-04', title: 'Core Docker & CI Stubs', owner: 'Bradley', day: 1, hours: 4, priority: 'H', deps: 'SPRINT-01' },
+                { id: 'I-01', title: 'Django Bin Model & Telemetry Schema', owner: 'Immanuel', day: 2, hours: 6, priority: 'H', deps: 'S-02' },
+                { id: 'I-02', title: 'MQTT Ingestion Handler', owner: 'Bradley', day: 2, hours: 7, priority: 'H', deps: 'S-04, I-01' },
+                { id: 'I-03', title: 'Dashboard: Telemetry Setup', owner: 'Victoria', day: 2, hours: 4, priority: 'M', deps: 'S-03' },
+                { id: 'I-04', title: 'Simulated Device Script (MQTT)', owner: 'Bradley', day: 3, hours: 6, priority: 'H', deps: 'I-02' },
+                { id: 'I-05', title: 'API Endpoint for Bin List (Multi-tenant)', owner: 'Immanuel', day: 3, hours: 6, priority: 'H', deps: 'I-01, S-02' },
+                { id: 'B-01', title: 'Blockchain: Smart Contract Scaffold', owner: 'Victoria', day: 3, hours: 4, priority: 'M', deps: 'S-02' },
+                { id: 'I-06', title: 'API Endpoint for Historical Data', owner: 'Immanuel', day: 4, hours: 6, priority: 'H', deps: 'I-01' },
+                { id: 'V-01', title: 'Dashboard: Live & Historical Charts', owner: 'Victoria', day: 4, hours: 7, priority: 'H', deps: 'I-06, I-03' },
+                { id: 'A-01', title: 'AI: Data Preprocessing Script', owner: 'Immanuel', day: 5, hours: 7, priority: 'H', deps: 'I-01' },
+                { id: 'B-02', title: 'Blockchain: FE Connector Setup', owner: 'Victoria', day: 5, hours: 6, priority: 'H', deps: 'B-01' },
+                { id: 'T-01', title: 'Integration Test: Device → DB', owner: 'Bradley', day: 5, hours: 3, priority: 'M', deps: 'I-02, I-04' },
+                { id: 'A-02', title: 'AI: Training Stub & Prediction Endpoint', owner: 'Immanuel', day: 6, hours: 7, priority: 'H', deps: 'A-01' },
+                { id: 'E-01', title: 'EO: Illegal Dumping PoC (Script)', owner: 'Immanuel', day: 6, hours: 6, priority: 'M', deps: 'I-01' },
+                { id: 'V-02', title: 'Dashboard: AI Alerts Display', owner: 'Victoria', day: 7, hours: 6, priority: 'H', deps: 'A-02' },
+                { id: 'V-03', title: 'Dashboard: Blockchain Audit Page', owner: 'Victoria', day: 7, hours: 6, priority: 'H', deps: 'B-02' },
+                { id: 'T-02', title: 'Unit Tests: Core Backend Logic', owner: 'Immanuel', day: 8, hours: 7, priority: 'H', deps: 'I-05, A-02' },
+                { id: 'CI-01', title: 'CI/CD: Automated Tests & Linting', owner: 'Bradley', day: 8, hours: 6, priority: 'H', deps: 'S-04, T-01, T-02' },
+                { id: 'D-01', title: 'Deployment Script (Staging)', owner: 'Bradley', day: 9, hours: 6, priority: 'H', deps: 'CI-01' },
+                { id: 'D-02', title: 'Documentation & Demo Script Finalization', owner: 'Victoria', day: 9, hours: 4, priority: 'M', deps: 'V-03, V-02' },
+                { id: 'E-02', title: 'Partner/Admin Page Stub (Stretch)', owner: 'Victoria', day: 9, hours: 3, priority: 'L', deps: 'V-03' },
+                { id: 'QA-01', title: 'Full End-to-End Test Run', owner: 'Bradley', day: 10, hours: 4, priority: 'H', deps: 'D-01' },
+                { id: 'QA-02', title: 'Demo Practice & Code Freeze', owner: 'All', day: 10, hours: 4, priority: 'H', deps: 'QA-01' },
+                { id: 'QA-03', title: 'Sprint Review & Retrospective', owner: 'All', day: 10, hours: 2, priority: 'H', deps: 'QA-02' },
+            ];
+
+            const taskContainer = document.getElementById('task-container');
+            const filterButtonsContainer = document.getElementById('filter-buttons');
+            let activeFilter = 'All';
+            
+            const ownerColors = {
+                'Immanuel': 'bg-sky-500',
+                'Bradley': 'bg-emerald-500',
+                'Victoria': 'bg-indigo-500',
+                'All': 'bg-slate-500'
+            };
+            
+            const priorityStyles = {
+                'H': { text: 'High', class: 'bg-red-200 text-red-800' },
+                'M': { text: 'Medium', class: 'bg-amber-200 text-amber-800' },
+                'L': { text: 'Low', class: 'bg-green-200 text-green-800' }
+            };
+
+            function renderTasks() {
+                taskContainer.innerHTML = '';
+                const filteredTasks = tasks.filter(task => activeFilter === 'All' || task.owner === activeFilter);
+                
+                filteredTasks.forEach(task => {
+                    const priority = priorityStyles[task.priority] || { text: 'N/A', class: 'bg-gray-200 text-gray-800' };
+                    const card = `
+                        <div class="glass-card p-4 flex flex-col justify-between transform hover:scale-105 transition-transform duration-300">
+                            <div>
+                                <div class="flex justify-between items-start">
+                                    <span class="text-xs font-bold text-slate-500">${task.id}</span>
+                                    <span class="text-xs font-semibold px-2 py-1 rounded-full ${priority.class}">${priority.text}</span>
+                                </div>
+                                <h4 class="font-bold mt-2 text-slate-800">${task.title}</h4>
+                                <p class="text-xs text-slate-500 mt-2">Depends on: ${task.deps}</p>
+                            </div>
+                            <div class="flex justify-between items-center mt-4 pt-4 border-t border-slate-200">
+                                <span class="text-sm font-semibold px-3 py-1 rounded-full text-white ${ownerColors[task.owner] || ownerColors['All']}">${task.owner}</span>
+                                <div class="text-right">
+                                    <span class="font-bold">${task.hours} hrs</span>
+                                    <span class="text-xs text-slate-500 block">Day ${task.day}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    taskContainer.innerHTML += card;
+                });
+            }
+
+            filterButtonsContainer.addEventListener('click', (e) => {
+                if (e.target.tagName === 'BUTTON') {
+                    activeFilter = e.target.dataset.filter;
+                    document.querySelectorAll('.filter-btn').forEach(btn => {
+                        btn.classList.remove('bg-sky-600', 'text-white');
+                        btn.classList.add('text-slate-600');
+                    });
+                    e.target.classList.add('bg-sky-600', 'text-white');
+                    e.target.classList.remove('text-slate-600');
+                    renderTasks();
+                    renderGanttChart();
+                }
+            });
+            
+            function renderGanttChart() {
+                const ganttChart = document.getElementById('gantt-chart');
+                ganttChart.innerHTML = '';
+                
+                let headerHTML = `<div class="gantt-header sticky top-0 left-0 bg-slate-200 z-20">Task</div>`;
+                for (let i = 1; i <= 10; i++) {
+                    headerHTML += `<div class="gantt-header">Day ${i}</div>`;
+                }
+                ganttChart.innerHTML += headerHTML;
+
+                const filteredTasks = tasks.filter(task => activeFilter === 'All' || task.owner === activeFilter);
+                
+                filteredTasks.forEach(task => {
+                    const taskName = `<div class="gantt-task-name" title="${task.title} (${task.owner})">${task.title}</div>`;
+                    let barContainer = `<div class="gantt-bar-container">`;
+                    const bar = `<div class="gantt-bar ${ownerColors[task.owner] || ownerColors['All']}" style="grid-column: ${task.day} / span 1;" title="Day ${task.day}: ${task.title}"></div>`;
+                    barContainer += bar + `</div>`;
+                    ganttChart.innerHTML += taskName + barContainer;
+                });
+            }
+
+            function initCharts() {
+                const owners = ['Immanuel', 'Bradley', 'Victoria', 'All'];
+                const ownerWorkload = owners.map(owner => {
+                    return tasks.filter(t => t.owner === owner).reduce((sum, task) => sum + task.hours, 0);
+                });
+                
+                const priorities = { H: 0, M: 0, L: 0 };
+                tasks.forEach(task => {
+                    if (priorities[task.priority] !== undefined) {
+                        priorities[task.priority]++;
+                    }
+                });
+
+                new Chart(document.getElementById('workloadChart').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: owners,
+                        datasets: [{
+                            label: 'Estimated Hours',
+                            data: ownerWorkload,
+                            backgroundColor: ['#0ea5e9', '#10b981', '#6366f1', '#64748b'],
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } }, y: { grid: { display: false } }}
+                    }
+                });
+
+                new Chart(document.getElementById('priorityChart').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['High', 'Medium', 'Low'],
+                        datasets: [{
+                            data: [priorities.H, priorities.M, priorities.L],
+                            backgroundColor: ['#ef4444', '#f59e0b', '#22c55e'],
+                            borderColor: '#f0f4f8',
+                            borderWidth: 4,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '60%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    padding: 20,
+                                    boxWidth: 12,
+                                    font: { size: 14 }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            function updateOverviewMetrics() {
+                document.getElementById('total-tasks').textContent = tasks.length;
+                document.getElementById('total-hours').textContent = tasks.reduce((sum, task) => sum + task.hours, 0);
+                document.getElementById('high-priority-tasks').textContent = tasks.filter(t => t.priority === 'H').length;
+            }
+
+            updateOverviewMetrics();
+            renderTasks();
+            renderGanttChart();
+            initCharts();
+        });
+    </script>
+
+</body>
+</html>
